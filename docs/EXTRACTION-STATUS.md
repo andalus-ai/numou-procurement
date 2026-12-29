@@ -10,7 +10,7 @@ Migrated into this repository:
 - `numou-purchasing-application`
 - Existing Java sources, module READMEs, Maven POMs, and unit tests (38 files across the three modules).
 
-The three module parent POMs now point to the new `numou-procurement` aggregator. The root aggregator inherits the Numou Framework parent.
+The child modules inherit from the local `numou-procurement` aggregator. The root aggregator now follows the canonical Numou repository convention and inherits from `tech.kayys.numou:numou-parent:0.1.0-SNAPSHOT`.
 
 ## Not yet verified or implemented
 
