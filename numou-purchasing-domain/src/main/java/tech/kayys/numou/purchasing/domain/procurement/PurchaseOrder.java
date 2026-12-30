@@ -116,7 +116,7 @@ public class PurchaseOrder {
     private void raise(DomainEvent event) { domainEvents.add(Objects.requireNonNull(event)); }
 
     public List<DomainEvent> pullDomainEvents() {
-        List<Object> copy = List.copyOf(domainEvents);
+        List<DomainEvent> copy = List.copyOf(domainEvents);
         domainEvents.clear();
         return copy;
     }
