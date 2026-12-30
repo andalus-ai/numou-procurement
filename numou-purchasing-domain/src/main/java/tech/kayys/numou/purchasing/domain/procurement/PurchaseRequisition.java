@@ -5,6 +5,7 @@ import tech.kayys.numou.purchasing.domain.event.procurement.RequisitionApproved;
 import tech.kayys.numou.purchasing.domain.event.procurement.RequisitionCreated;
 import tech.kayys.numou.purchasing.domain.event.procurement.RequisitionSubmitted;
 import tech.kayys.numou.foundation.domain.valueobject.Money;
+import tech.kayys.numou.foundation.domain.event.DomainEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,7 +22,7 @@ public class PurchaseRequisition {
     private RequisitionStatus status;
     private String approvedBy;
 
-    private final List<Object> domainEvents = new ArrayList<>();
+    private final List<DomainEvent> domainEvents = new ArrayList<>();
 
     private PurchaseRequisition(String requisitionId, String tenantId, String ledgerId, String departmentId) {
         this.requisitionId = Objects.requireNonNull(requisitionId, "requisitionId cannot be null");
@@ -41,7 +42,11 @@ public class PurchaseRequisition {
         if (status != RequisitionStatus.DRAFT) {
             throw new IllegalStateException("Cannot add line in status: " + status);
         }
-        lines.add(Objects.requireNonNull(line));
+        Objects.requireNonNull(line, "line is required");
+        if (lines.stream().anyMatch(existing -> existing.lineId().equals(line.lineId()))) {
+            throw new IllegalArgumentException("Duplicate requisition line ID: " + line.lineId());
+        }
+        lines.add(line);
     }
 
     public Money calculateTotal() {
@@ -83,9 +88,9 @@ public class PurchaseRequisition {
     public List<RequisitionLine> lines() { return Collections.unmodifiableList(lines); }
     public String approvedBy() { return approvedBy; }
 
-    private void raise(Object event) { domainEvents.add(event); }
+    private void raise(DomainEvent event) { domainEvents.add(Objects.requireNonNull(event)); }
 
-    public List<Object> pullDomainEvents() {
+    public List<DomainEvent> pullDomainEvents() {
         List<Object> copy = List.copyOf(domainEvents);
         domainEvents.clear();
         return copy;
