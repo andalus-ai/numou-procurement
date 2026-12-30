@@ -1,7 +1,6 @@
 
 package tech.kayys.numou.purchasing.domain.event.procurement;
 
-import tech.kayys.numou.foundation.domain.event.DomainEvent;
 import tech.kayys.numou.foundation.domain.valueobject.Money;
 
 import java.time.Instant;
@@ -16,7 +15,7 @@ public record RequisitionSubmitted(
         String causationId,
         String requisitionId,
         Money totalEstimatedAmount
-) implements DomainEvent {
+) implements ProcurementDomainEvent {
     public static RequisitionSubmitted of(String tenantId, String ledgerId, String requisitionId, Money total, String corrId) {
         return new RequisitionSubmitted(UUID.randomUUID(), Instant.now(), tenantId, ledgerId, corrId, null, requisitionId, total);
     }
