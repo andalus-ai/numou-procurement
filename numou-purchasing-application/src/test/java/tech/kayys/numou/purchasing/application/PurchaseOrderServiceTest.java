@@ -10,6 +10,7 @@ import tech.kayys.numou.purchasing.spi.GoodsReceiptRepository;
 import tech.kayys.numou.purchasing.spi.PurchaseOrderRepository;
 import tech.kayys.numou.purchasing.spi.PurchasingUnitOfWork;
 import tech.kayys.numou.purchasing.spi.WarehouseReceiptResult;
+import tech.kayys.numou.purchasing.spi.WarehouseReceiptInspectionCompletedV1;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -87,7 +88,7 @@ class PurchaseOrderServiceTest {
                 "WORK-1", "WH-GR-1", "PO-1", "LINE-1", "FILTER-01", "EA",
                 new BigDecimal("3"), new BigDecimal("1"), "inspector-1");
         GoodsReceipt receipt = service.reconcileWarehouseReceipt(result).orElseThrow();
-        assertEquals("warehouse-event-1", receipt.receiptId());
+        assertEquals("WH-GR-1", receipt.receiptId());
         assertEquals(new BigDecimal("3"), receipt.quantityReceived());
         assertEquals(0, service.findOrder("tenant-a", "PO-1").lines().getFirst().receivedQuantity().compareTo(new BigDecimal("3")));
     }
@@ -115,6 +116,33 @@ class PurchaseOrderServiceTest {
                 "WORK-4", "WH-GR-4", "PO-1", "LINE-1", "FILTER-01", "EA",
                 BigDecimal.ONE, BigDecimal.ZERO, "inspector-1"));
     }
+
+    @Test
+    void warehouseV1EventResolvesLedgerFromPurchaseOrderAndUsesWarehouseReceiptIdentity() {
+        WarehouseReceiptInspectionCompletedV1 event = new WarehouseReceiptInspectionCompletedV1(
+                "warehouse-event-v1", WarehouseReceiptInspectionCompletedV1.EVENT_TYPE, 1,
+                "tenant-a", "corr-v1", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-10", "WORK-LINE-10", "WH-GR-10", "PO-1", "LINE-1",
+                "FILTER-01", "EA", new BigDecimal("2"), new BigDecimal("1"), "inspector-10");
+
+        GoodsReceipt receipt = service.reconcileWarehouseReceipt(event).orElseThrow();
+
+        assertEquals("WH-GR-10", receipt.receiptId());
+        assertEquals("ledger-a", receipt.ledgerId());
+        assertEquals(new BigDecimal("2"), receipt.quantityReceived());
+    }
+
+    @Test
+    void warehouseV1EventWithWrongTenantCannotResolveAnotherTenantsPurchaseOrder() {
+        WarehouseReceiptInspectionCompletedV1 event = new WarehouseReceiptInspectionCompletedV1(
+                "warehouse-event-tenant", WarehouseReceiptInspectionCompletedV1.EVENT_TYPE, 1,
+                "tenant-b", "corr-tenant", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-12", "WORK-LINE-12", "WH-GR-12", "PO-1", "LINE-1",
+                "FILTER-01", "EA", BigDecimal.ONE, BigDecimal.ZERO, "inspector-12");
+
+        assertThrows(IllegalArgumentException.class, () -> service.reconcileWarehouseReceipt(event));
+    }
+
     @Test
     void purchaseOrderLookupIsTenantScoped() {
         assertThrows(IllegalArgumentException.class, () -> service.findOrder("tenant-b", "PO-1"));
