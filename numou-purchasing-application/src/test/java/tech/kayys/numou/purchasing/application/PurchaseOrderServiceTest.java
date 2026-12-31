@@ -9,11 +9,13 @@ import tech.kayys.numou.purchasing.domain.procurement.PurchaseOrder;
 import tech.kayys.numou.purchasing.spi.GoodsReceiptRepository;
 import tech.kayys.numou.purchasing.spi.PurchaseOrderRepository;
 import tech.kayys.numou.purchasing.spi.PurchasingUnitOfWork;
+import tech.kayys.numou.purchasing.spi.WarehouseReceiptResult;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,6 +80,41 @@ class PurchaseOrderServiceTest {
                 .receivedQuantity().compareTo(new BigDecimal("2")));
     }
 
+    @Test
+    void warehouseReceiptResultReconcilesOnlyAcceptedQuantity() {
+        WarehouseReceiptResult result = new WarehouseReceiptResult(
+                "warehouse-event-1", 1, "tenant-a", "ledger-a", "corr-1", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-1", "WH-GR-1", "PO-1", "LINE-1", "FILTER-01", "EA",
+                new BigDecimal("3"), new BigDecimal("1"), "inspector-1");
+        GoodsReceipt receipt = service.reconcileWarehouseReceipt(result).orElseThrow();
+        assertEquals("warehouse-event-1", receipt.receiptId());
+        assertEquals(new BigDecimal("3"), receipt.quantityReceived());
+        assertEquals(0, service.findOrder("tenant-a", "PO-1").lines().getFirst().receivedQuantity().compareTo(new BigDecimal("3")));
+    }
+
+    @Test
+    void warehouseReceiptWithNoAcceptedQuantityDoesNotAdvancePurchaseOrder() {
+        WarehouseReceiptResult result = new WarehouseReceiptResult(
+                "warehouse-event-rejected", 1, "tenant-a", "ledger-a", "corr-2", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-2", "WH-GR-2", "PO-1", "LINE-1", "FILTER-01", "EA",
+                BigDecimal.ZERO, new BigDecimal("2"), "inspector-1");
+        assertTrue(service.reconcileWarehouseReceipt(result).isEmpty());
+        assertEquals(0, service.findOrder("tenant-a", "PO-1").lines().getFirst().receivedQuantity().compareTo(BigDecimal.ZERO));
+        assertTrue(receipts.isEmpty());
+    }
+
+    @Test
+    void warehouseReceiptRejectsMismatchedItemAndUnsupportedSchema() {
+        WarehouseReceiptResult mismatchedItem = new WarehouseReceiptResult(
+                "warehouse-event-2", 1, "tenant-a", "ledger-a", "corr-3", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-3", "WH-GR-3", "PO-1", "LINE-1", "OTHER-SKU", "EA",
+                BigDecimal.ONE, BigDecimal.ZERO, "inspector-1");
+        assertThrows(IllegalArgumentException.class, () -> service.reconcileWarehouseReceipt(mismatchedItem));
+        assertThrows(IllegalArgumentException.class, () -> new WarehouseReceiptResult(
+                "warehouse-event-3", 2, "tenant-a", "ledger-a", "corr-4", Instant.parse("2026-12-31T00:00:00Z"),
+                "WORK-4", "WH-GR-4", "PO-1", "LINE-1", "FILTER-01", "EA",
+                BigDecimal.ONE, BigDecimal.ZERO, "inspector-1"));
+    }
     @Test
     void purchaseOrderLookupIsTenantScoped() {
         assertThrows(IllegalArgumentException.class, () -> service.findOrder("tenant-b", "PO-1"));
