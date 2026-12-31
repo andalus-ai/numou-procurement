@@ -141,10 +141,26 @@ public final class PurchaseOrderService {
         }
         if (result.acceptedQuantity().signum() == 0) return Optional.empty();
 
-        GoodsReceipt receipt = receive(result.tenantId(), result.eventId(), result.ledgerId(),
+        GoodsReceipt receipt = receive(result.tenantId(), result.warehouseReceiptId(), result.ledgerId(),
                 result.purchaseOrderId(), result.purchaseOrderLineId(), result.acceptedQuantity(),
                 result.inspectorId());
         return Optional.of(receipt);
+    }
+
+    /**
+     * Consumes the Warehouse v1 event contract. Finance ledger context is resolved from the
+     * authoritative tenant-scoped purchase order; it is never accepted from Warehouse.
+     */
+    public Optional<GoodsReceipt> reconcileWarehouseReceipt(WarehouseReceiptInspectionCompletedV1 event) {
+        Objects.requireNonNull(event, "event is required");
+        PurchaseOrder order = findOrder(event.tenantId(), event.purchaseOrderId());
+        WarehouseReceiptResult result = new WarehouseReceiptResult(
+                event.eventId(), event.schemaVersion(), event.tenantId(), order.ledgerId(),
+                event.correlationId(), event.occurredAt(), event.warehouseWorkOrderId(),
+                event.warehouseReceiptId(), event.purchaseOrderId(), event.purchaseOrderLineId(),
+                event.itemReference(), event.unitOfMeasure(), event.acceptedQuantity(),
+                event.rejectedQuantity(), event.inspectorId());
+        return reconcileWarehouseReceipt(result);
     }
 
     public PurchaseOrder findOrder(String tenantId, String purchaseOrderId) {
