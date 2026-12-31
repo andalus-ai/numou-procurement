@@ -6,6 +6,9 @@ import tech.kayys.numou.purchasing.domain.procurement.PurchaseOrder;
 import tech.kayys.numou.purchasing.spi.GoodsReceiptRepository;
 import tech.kayys.numou.purchasing.spi.PurchaseOrderRepository;
 import tech.kayys.numou.purchasing.spi.PurchasingUnitOfWork;
+import tech.kayys.numou.purchasing.spi.WarehouseReceiptResult;
+
+import java.util.Optional;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -115,6 +118,49 @@ public final class PurchaseOrderService {
             result.set(receipt);
         });
         return Objects.requireNonNull(result.get(), "Unit of work completed without a receipt result");
+    }
+
+    /**
+     * Reconciles a Warehouse-owned receipt/inspection result with the referenced purchase order.
+     * Only accepted quantity advances PO received quantities; rejected quantity remains a
+     * Warehouse quality/disposition fact and is never posted as accepted stock by Procurement.
+     * A zero-accepted result is valid and produces no Procurement goods-receipt record.
+     */
+    public Optional<GoodsReceipt> reconcileWarehouseReceipt(WarehouseReceiptResult result) {
+        Objects.requireNonNull(result, "result is required");
+        PurchaseOrder order = findOrder(result.tenantId(), result.purchaseOrderId());
+        if (!order.ledgerId().equals(result.ledgerId())) {
+            throw new IllegalArgumentException("Warehouse receipt ledger does not match purchase order ledger");
+        }
+        PoLine line = order.lines().stream()
+                .filter(candidate -> candidate.lineId().equals(result.purchaseOrderLineId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Warehouse receipt references an unknown purchase order line"));
+        if (!line.itemCode().equals(result.itemReference())) {
+            throw new IllegalArgumentException("Warehouse receipt item does not match purchase order line");
+        }
+        if (result.acceptedQuantity().signum() == 0) return Optional.empty();
+
+        GoodsReceipt receipt = receive(result.tenantId(), result.warehouseReceiptId(), result.ledgerId(),
+                result.purchaseOrderId(), result.purchaseOrderLineId(), result.acceptedQuantity(),
+                result.inspectorId());
+        return Optional.of(receipt);
+    }
+
+    /**
+     * Consumes the Warehouse v1 event contract. Finance ledger context is resolved from the
+     * authoritative tenant-scoped purchase order; it is never accepted from Warehouse.
+     */
+    public Optional<GoodsReceipt> reconcileWarehouseReceipt(WarehouseReceiptInspectionCompletedV1 event) {
+        Objects.requireNonNull(event, "event is required");
+        PurchaseOrder order = findOrder(event.tenantId(), event.purchaseOrderId());
+        WarehouseReceiptResult result = new WarehouseReceiptResult(
+                event.eventId(), event.schemaVersion(), event.tenantId(), order.ledgerId(),
+                event.correlationId(), event.occurredAt(), event.warehouseWorkOrderId(),
+                event.warehouseReceiptId(), event.purchaseOrderId(), event.purchaseOrderLineId(),
+                event.itemReference(), event.unitOfMeasure(), event.acceptedQuantity(),
+                event.rejectedQuantity(), event.inspectorId());
+        return reconcileWarehouseReceipt(result);
     }
 
     public PurchaseOrder findOrder(String tenantId, String purchaseOrderId) {

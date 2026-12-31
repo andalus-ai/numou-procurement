@@ -30,6 +30,9 @@ The source repository has not been modified or stripped. Keep it as the compatib
 - PO supplier dispatch and receipt reconciliation now emit typed events.
 - Requisition and PO aggregates reject duplicate line identifiers.
 - Aggregate event draining remains in-memory. No durable outbox or automatic event publisher is implemented yet.
-- PO receipt reconciliation still needs a versioned Warehouse receipt/inspection result contract as its source; this change does not claim to implement physical receiving or Inventory stock posting.
+- The Procurement SPI now owns a schema-versioned WarehouseReceiptResult inbound DTO; Procurement imports no Warehouse implementation classes.
+- PurchaseOrderService validates tenant-scoped PO lookup, ledger, PO line and item reference, then reconciles accepted quantity only. Zero-accepted results do not create Procurement receipts.
+- The source event ID is the receipt idempotency key in the current use case. Production adapters still need durable inbox uniqueness and atomic PO/receipt persistence.
+- Warehouse event publication/adapter and end-to-end delivery are not implemented. Procurement does not post stock; Inventory remains stock-ledger owner.
 
 See [Aggregate Audit](AGGREGATE-AUDIT.md) for domain findings and target design.

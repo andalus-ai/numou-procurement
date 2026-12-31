@@ -15,6 +15,10 @@ Current extracted code is a starting point, not a production-ready procurement s
 - [x] Reject duplicate line identifiers in requisition and purchase-order aggregates.
 - [ ] Correct requisition lifecycle: rejection, withdrawal, amendment, resubmission and approval decision references.
 - [ ] Correct PO lifecycle: supplier acknowledgement, amendments/versioning, cancellation and closure.
+- [x] Define a Procurement-owned, versioned inbound contract for Warehouse receipt/inspection results.
+- [x] Reconcile only accepted Warehouse quantities against PO lines; preserve rejected quantities as Warehouse-owned facts.
+- [ ] Implement Warehouse-owned receipt/inspection event publication and its Procurement adapter.
+- [ ] Add durable, tenant-scoped Procurement inbox/idempotency and transactional PO+receipt persistence.
 - [ ] Separate Warehouse physical receipt execution from Procurement PO receipt reconciliation and Inventory stock posting.
 - [ ] Align tenant, organization, Money, UOM, Party and Product references with canonical contracts.
 
