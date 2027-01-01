@@ -1,7 +1,6 @@
 
 package tech.kayys.numou.purchasing.domain.event.procurement;
 
-import tech.kayys.numou.foundation.domain.event.DomainEvent;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +14,7 @@ public record RequisitionApproved(
         String causationId,
         String requisitionId,
         String approvedBy
-) implements DomainEvent {
+) implements ProcurementDomainEvent {
     public static RequisitionApproved of(String tenantId, String ledgerId, String requisitionId, String approvedBy, String corrId) {
         return new RequisitionApproved(UUID.randomUUID(), Instant.now(), tenantId, ledgerId, corrId, null, requisitionId, approvedBy);
     }

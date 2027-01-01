@@ -28,3 +28,7 @@ The current source includes a GoodsReceipt record and PO received-quantity trans
 - Audit, security and tenant: reuse Numou shared capabilities.
 
 Production adapters require tenant-scoped uniqueness, optimistic locking or equivalent concurrency control, transactional outbox, idempotent command receipts, durable audit, retry classification and reconciliation.
+
+
+### Warehouse receipt event consumer
+Procurement accepts the payload contract `warehouse.receipt-inspection-completed.v1` through `WarehouseReceiptInspectionCompletedV1`. The contract intentionally excludes ledger identifiers: the application resolves the ledger from the tenant-scoped purchase order before invoking receipt reconciliation. Procurement receipt identity is the Warehouse receipt ID, while the source event ID remains the transport idempotency key and must be retained by a durable inbox adapter. The current application flow is not yet a durable inbox implementation; production delivery must atomically persist inbox completion with PO and receipt changes, including zero-accepted inspections.

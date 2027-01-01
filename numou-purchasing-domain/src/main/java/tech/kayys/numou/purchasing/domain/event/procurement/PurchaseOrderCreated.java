@@ -1,7 +1,6 @@
 
 package tech.kayys.numou.purchasing.domain.event.procurement;
 
-import tech.kayys.numou.foundation.domain.event.DomainEvent;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -15,7 +14,7 @@ public record PurchaseOrderCreated(
         String causationId,
         String poId,
         String vendorId
-) implements DomainEvent {
+) implements ProcurementDomainEvent {
     public static PurchaseOrderCreated of(String tenantId, String ledgerId, String poId, String vendorId, String corrId) {
         return new PurchaseOrderCreated(UUID.randomUUID(), Instant.now(), tenantId, ledgerId, corrId, null, poId, vendorId);
     }

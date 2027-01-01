@@ -3,6 +3,9 @@ package tech.kayys.numou.purchasing.domain.procurement;
 
 import tech.kayys.numou.purchasing.domain.event.procurement.PurchaseOrderApproved;
 import tech.kayys.numou.purchasing.domain.event.procurement.PurchaseOrderCreated;
+import tech.kayys.numou.purchasing.domain.event.procurement.PurchaseOrderSentToVendor;
+import tech.kayys.numou.purchasing.domain.event.procurement.PurchaseOrderReceiptReconciled;
+import tech.kayys.numou.foundation.domain.event.DomainEvent;
 import tech.kayys.numou.foundation.domain.valueobject.Money;
 
 import java.math.BigDecimal;
@@ -21,7 +24,7 @@ public class PurchaseOrder {
     private PoStatus status;
     private String approvedBy;
 
-    private final List<Object> domainEvents = new ArrayList<>();
+    private final List<DomainEvent> domainEvents = new ArrayList<>();
 
     private PurchaseOrder(String poId, String tenantId, String ledgerId, String vendorId) {
         this.poId = Objects.requireNonNull(poId, "poId cannot be null");
@@ -41,7 +44,11 @@ public class PurchaseOrder {
         if (status != PoStatus.DRAFT) {
             throw new IllegalStateException("Cannot add line in status: " + status);
         }
-        lines.add(Objects.requireNonNull(line));
+        Objects.requireNonNull(line, "line is required");
+        if (lines.stream().anyMatch(existing -> existing.lineId().equals(line.lineId()))) {
+            throw new IllegalArgumentException("Duplicate purchase order line ID: " + line.lineId());
+        }
+        lines.add(line);
     }
 
     public Money totalAmount() {
@@ -72,12 +79,14 @@ public class PurchaseOrder {
             throw new IllegalStateException("PO must be APPROVED before sending to vendor");
         }
         this.status = PoStatus.SENT_TO_VENDOR;
+        raise(PurchaseOrderSentToVendor.of(tenantId, ledgerId, poId, vendorId, poId));
     }
 
     public void recordReceipt(String lineId, BigDecimal receivedQty) {
         if (status != PoStatus.SENT_TO_VENDOR && status != PoStatus.PARTIALLY_RECEIVED) {
             throw new IllegalStateException("Cannot receive items in status: " + status);
         }
+        Objects.requireNonNull(receivedQty, "receivedQty is required");
         boolean found = false;
         for (int i = 0; i < lines.size(); i++) {
             PoLine line = lines.get(i);
@@ -93,6 +102,7 @@ public class PurchaseOrder {
 
         boolean allReceived = lines.stream().allMatch(PoLine::isFullyReceived);
         this.status = allReceived ? PoStatus.FULLY_RECEIVED : PoStatus.PARTIALLY_RECEIVED;
+        raise(PurchaseOrderReceiptReconciled.of(tenantId, ledgerId, poId, lineId, receivedQty, poId));
     }
 
     public String poId() { return poId; }
@@ -103,10 +113,10 @@ public class PurchaseOrder {
     public List<PoLine> lines() { return Collections.unmodifiableList(lines); }
     public String approvedBy() { return approvedBy; }
 
-    private void raise(Object event) { domainEvents.add(event); }
+    private void raise(DomainEvent event) { domainEvents.add(Objects.requireNonNull(event)); }
 
-    public List<Object> pullDomainEvents() {
-        List<Object> copy = List.copyOf(domainEvents);
+    public List<DomainEvent> pullDomainEvents() {
+        List<DomainEvent> copy = List.copyOf(domainEvents);
         domainEvents.clear();
         return copy;
     }

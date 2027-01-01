@@ -1,7 +1,6 @@
 
 package tech.kayys.numou.purchasing.domain.event.procurement;
 
-import tech.kayys.numou.foundation.domain.event.DomainEvent;
 import tech.kayys.numou.foundation.domain.valueobject.Money;
 
 import java.time.Instant;
@@ -18,7 +17,7 @@ public record PurchaseOrderApproved(
         String vendorId,
         Money committedAmount,
         String approvedBy
-) implements DomainEvent {
+) implements ProcurementDomainEvent {
     public static PurchaseOrderApproved of(String tenantId, String ledgerId, String poId, String vendorId, Money committedAmount, String approvedBy, String corrId) {
         return new PurchaseOrderApproved(UUID.randomUUID(), Instant.now(), tenantId, ledgerId, corrId, null, poId, vendorId, committedAmount, approvedBy);
     }
